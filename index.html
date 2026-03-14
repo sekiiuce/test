@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Volume "Control"</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #1a1a2e;
+    color: #eee;
+    font-family: 'Comic Neue', cursive, sans-serif;
+    overflow-x: hidden;
+    padding: 2rem;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2.5rem;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #888;
+    margin-bottom: 2rem;
+    font-size: 1.1rem;
+  }
+
+  .current-volume {
+    text-align: center;
+    font-size: 1.8rem;
+    margin-bottom: 2.5rem;
+    min-height: 2.5rem;
+    color: #feca57;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .slider-card {
+    background: #16213e;
+    border-radius: 16px;
+    padding: 1.5rem;
+    border: 2px solid #0f3460;
+    transition: border-color 0.3s;
+  }
+
+  .slider-card:hover { border-color: #e94560; }
+
+  .slider-card h2 {
+    font-size: 1.2rem;
+    margin-bottom: 0.3rem;
+    color: #48dbfb;
+  }
+
+  .slider-card .desc {
+    font-size: 0.85rem;
+    color: #666;
+    margin-bottom: 1rem;
+  }
+
+  .slider-card .value {
+    text-align: center;
+    font-size: 1.4rem;
+    margin-top: 0.8rem;
+    min-height: 1.8rem;
+  }
+
+  /* --- Slider 1: Reversed --- */
+  .reversed-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #e94560, #feca57, #0f3460);
+    outline: none;
+    direction: rtl;
+  }
+  .reversed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #ff6b6b;
+    cursor: pointer;
+    border: 3px solid #fff;
+  }
+
+  /* --- Slider 2: Vertical drag for horizontal result --- */
+  .vertical-zone {
+    width: 100%;
+    height: 150px;
+    background: linear-gradient(to top, #0f3460, #e94560);
+    border-radius: 12px;
+    cursor: ns-resize;
+    position: relative;
+    user-select: none;
+  }
+  .vertical-zone .indicator {
+    position: absolute;
+    left: 0; right: 0;
+    height: 4px;
+    background: #feca57;
+    border-radius: 2px;
+    transition: top 0.05s;
+  }
+
+  /* --- Slider 3: Type a number --- */
+  .type-input {
+    width: 100%;
+    padding: 0.8rem;
+    font-size: 1.2rem;
+    font-family: inherit;
+    background: #0f3460;
+    color: #feca57;
+    border: 2px solid #48dbfb;
+    border-radius: 8px;
+    text-align: center;
+    outline: none;
+  }
+
+  /* --- Slider 4: Emoji picker --- */
+  .emoji-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .emoji-btn {
+    font-size: 2rem;
+    background: #0f3460;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 0.4rem 0.6rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .emoji-btn:hover { transform: scale(1.3); }
+  .emoji-btn.active { border-color: #feca57; background: #1a3a6e; }
+
+  /* --- Slider 5: Spin the wheel --- */
+  .wheel-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .wheel {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 6px solid #48dbfb;
+    background: conic-gradient(#e94560, #feca57, #48dbfb, #ff9ff3, #e94560);
+    cursor: grab;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+  .wheel::after {
+    content: '▲';
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.2rem;
+    color: #feca57;
+  }
+  .wheel:active { cursor: grabbing; border-color: #e94560; }
+
+  /* --- Slider 6: Scream --- */
+  .scream-btn {
+    display: block;
+    width: 100%;
+    padding: 1.2rem;
+    font-size: 1.3rem;
+    font-family: inherit;
+    font-weight: bold;
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .scream-btn:active { transform: scale(0.95); }
+
+  /* --- Slider 7: Negotiate --- */
+  .negotiate-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .negotiate-btns {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .negotiate-btns button {
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+    font-family: inherit;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .neg-yes { background: #2ecc71; color: #fff; }
+  .neg-no { background: #e94560; color: #fff; }
+
+  /* --- Slider 8: Password --- */
+  .password-input {
+    width: 100%;
+    padding: 0.8rem;
+    font-size: 1rem;
+    font-family: inherit;
+    background: #0f3460;
+    color: #48dbfb;
+    border: 2px solid #e94560;
+    border-radius: 8px;
+    text-align: center;
+    outline: none;
+  }
+
+  /* --- Slider 9: Two sliders that fight --- */
+  .fight-sliders input[type="range"] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 10px;
+    border-radius: 5px;
+    background: #0f3460;
+    outline: none;
+    margin: 0.5rem 0;
+  }
+  .fight-sliders input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid #fff;
+  }
+  .fight-sliders input:first-child::-webkit-slider-thumb { background: #2ecc71; }
+  .fight-sliders input:last-child::-webkit-slider-thumb { background: #e94560; }
+
+  /* --- Animations --- */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px) rotate(-2deg); }
+    40% { transform: translateX(8px) rotate(2deg); }
+    60% { transform: translateX(-5px) rotate(-1deg); }
+    80% { transform: translateX(5px) rotate(1deg); }
+  }
+  .shake { animation: shake 0.4s ease-in-out; }
+
+  @keyframes rainbow-bg {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 3rem;
+    color: #444;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Volume "Control"</h1>
+<p class="subtitle">None of these make any sense. You're welcome.</p>
+<div class="current-volume" id="globalVol">Current Volume: 47% (probably)</div>
+
+<div class="grid">
+
+  <!-- 1. Reversed Slider -->
+  <div class="slider-card">
+    <h2>The Backwards Slider</h2>
+    <p class="desc">Left is loud. Right is quiet. Deal with it.</p>
+    <input type="range" min="0" max="100" value="70" class="reversed-slider" id="slider1">
+    <div class="value" id="val1">Volume: 70%</div>
+  </div>
+
+  <!-- 2. Drag vertically to control horizontal volume -->
+  <div class="slider-card">
+    <h2>The Wrong Axis</h2>
+    <p class="desc">Drag up and down to control volume. Why? Nobody knows.</p>
+    <div class="vertical-zone" id="vertZone">
+      <div class="indicator" id="vertIndicator" style="top: 50%"></div>
+    </div>
+    <div class="value" id="val2">Volume: 50%</div>
+  </div>
+
+  <!-- 3. Type your volume -->
+  <div class="slider-card">
+    <h2>The Intellectual</h2>
+    <p class="desc">Type a number. Any number. We'll judge you for it.</p>
+    <input type="text" class="type-input" id="typeInput" placeholder="Enter volume...">
+    <div class="value" id="val3">Waiting for your wisdom...</div>
+  </div>
+
+  <!-- 4. Emoji volume -->
+  <div class="slider-card">
+    <h2>The Emotional Slider</h2>
+    <p class="desc">Pick a vibe. That's your volume now.</p>
+    <div class="emoji-row" id="emojiRow">
+      <button class="emoji-btn" data-vol="3">🤫</button>
+      <button class="emoji-btn" data-vol="15">🐜</button>
+      <button class="emoji-btn" data-vol="30">😐</button>
+      <button class="emoji-btn" data-vol="50">🗣️</button>
+      <button class="emoji-btn" data-vol="75">🎸</button>
+      <button class="emoji-btn" data-vol="95">🌋</button>
+      <button class="emoji-btn" data-vol="∞">💀</button>
+    </div>
+    <div class="value" id="val4">Pick a vibe</div>
+  </div>
+
+  <!-- 5. Spin the wheel -->
+  <div class="slider-card">
+    <h2>The Wheel of Volume</h2>
+    <p class="desc">Spin it. Your volume is wherever it lands.</p>
+    <div class="wheel-container">
+      <div class="wheel" id="wheel"></div>
+    </div>
+    <div class="value" id="val5">Give it a spin!</div>
+  </div>
+
+  <!-- 6. Scream to set volume -->
+  <div class="slider-card">
+    <h2>The Scream Button</h2>
+    <p class="desc">Every click adds a random amount. No going back.</p>
+    <button class="scream-btn" id="screamBtn">INCREASE VOLUME (no undo)</button>
+    <div class="value" id="val6">Volume: 0% ☠️</div>
+  </div>
+
+  <!-- 7. Negotiate with the slider -->
+  <div class="slider-card">
+    <h2>The Negotiator</h2>
+    <p class="desc">The slider suggests a volume. You accept or reject.</p>
+    <div class="negotiate-area">
+      <div style="font-size:2rem" id="negOffer">🤔</div>
+      <div id="negText">Press a button to start negotiating</div>
+      <div class="negotiate-btns">
+        <button class="neg-yes" id="negYes">Accept</button>
+        <button class="neg-no" id="negNo">Reject</button>
+      </div>
+    </div>
+    <div class="value" id="val7">No deal yet</div>
+  </div>
+
+  <!-- 8. Password-protected volume -->
+  <div class="slider-card">
+    <h2>The Gatekeeper</h2>
+    <p class="desc">Enter the password to unlock volume 100%. Hint: there is no hint.</p>
+    <input type="password" class="password-input" id="passInput" placeholder="Enter password for full volume...">
+    <div class="value" id="val8">🔒 Volume locked at 12%</div>
+  </div>
+
+  <!-- 9. Two sliders that fight -->
+  <div class="slider-card">
+    <h2>The Civil War</h2>
+    <p class="desc">Two sliders. They hate each other. One goes up, the other retaliates.</p>
+    <div class="fight-sliders">
+      <input type="range" min="0" max="100" value="50" id="fight1">
+      <input type="range" min="0" max="100" value="50" id="fight2">
+    </div>
+    <div class="value" id="val9">Ceasefire: 50%</div>
+  </div>
+
+</div>
+
+<p class="footer">actual volume: we have no idea · none of these are connected to real audio · © nonsense labs</p>
+
+<script>
+// Global volume display
+const globalVol = document.getElementById('globalVol');
+const volumeLabels = [
+  "Current Volume: silence (allegedly)",
+  "Current Volume: one cricket",
+  "Current Volume: distant kazoo",
+  "Current Volume: polite cough",
+  "Current Volume: elevator music from 3 floors away",
+  "Current Volume: someone whispering the entire bee movie script",
+  "Current Volume: 47% (probably)",
+  "Current Volume: medium salsa",
+  "Current Volume: aggressive wind chimes",
+  "Current Volume: your neighbor's leaf blower at 6am",
+  "Current Volume: MAXIMUM HONK",
+  "Current Volume: the sun",
+  "Current Volume: ERROR: VOLUME HAS BECOME SELF-AWARE",
+];
+
+function updateGlobal() {
+  globalVol.textContent = volumeLabels[Math.floor(Math.random() * volumeLabels.length)];
+  globalVol.classList.add('shake');
+  setTimeout(() => globalVol.classList.remove('shake'), 400);
+}
+
+// 1. Reversed slider
+const slider1 = document.getElementById('slider1');
+const val1 = document.getElementById('val1');
+slider1.addEventListener('input', () => {
+  const v = 100 - slider1.value; // reversed!
+  val1.textContent = `Volume: ${v}%`;
+  updateGlobal();
+});
+
+// 2. Vertical zone
+const vertZone = document.getElementById('vertZone');
+const vertInd = document.getElementById('vertIndicator');
+const val2 = document.getElementById('val2');
+let dragging2 = false;
+vertZone.addEventListener('mousedown', () => dragging2 = true);
+vertZone.addEventListener('touchstart', () => dragging2 = true);
+window.addEventListener('mouseup', () => dragging2 = false);
+window.addEventListener('touchend', () => dragging2 = false);
+function handleVert(e) {
+  if (!dragging2) return;
+  const rect = vertZone.getBoundingClientRect();
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  let pct = ((clientY - rect.top) / rect.height) * 100;
+  pct = Math.max(0, Math.min(100, pct));
+  vertInd.style.top = pct + '%';
+  const vol = Math.round(100 - pct);
+  val2.textContent = `Volume: ${vol}%`;
+  updateGlobal();
+}
+window.addEventListener('mousemove', handleVert);
+window.addEventListener('touchmove', handleVert);
+
+// 3. Type input
+const typeInput = document.getElementById('typeInput');
+const val3 = document.getElementById('val3');
+const judgements = {
+  '0': "Silence? In THIS economy?",
+  '1': "Volume for ants.",
+  '11': "This one goes to 11. Respect.",
+  '42': "The answer to life, the universe, and volume.",
+  '50': "Perfectly balanced, as all things should be.",
+  '69': "Nice.",
+  '100': "Acceptable. But boring.",
+  '420': "Dude.",
+  '666': "The volume of the beast 🤘",
+  '9001': "IT'S OVER 9000!!!",
+  '∞': "Infinity? Your speakers filed a restraining order.",
+};
+typeInput.addEventListener('input', () => {
+  const v = typeInput.value.trim();
+  if (judgements[v]) {
+    val3.textContent = judgements[v];
+  } else if (v === '') {
+    val3.textContent = "Waiting for your wisdom...";
+  } else if (isNaN(v)) {
+    val3.textContent = `"${v}" is not a number but we respect your choices. Volume: ${v}.`;
+  } else if (Number(v) < 0) {
+    val3.textContent = `Negative volume? Audio now comes OUT of your ears.`;
+  } else if (Number(v) > 100 && Number(v) <= 1000) {
+    val3.textContent = `${v}%?! Your speakers are crying.`;
+  } else if (Number(v) > 1000) {
+    val3.textContent = `${v}%?! That's not volume, that's a war crime.`;
+  } else {
+    val3.textContent = `Volume: ${v}%. Bold choice. No judgement. (Some judgement.)`;
+  }
+  updateGlobal();
+});
+
+// 4. Emoji volume
+const emojiRow = document.getElementById('emojiRow');
+const val4 = document.getElementById('val4');
+const emojiDescriptions = {
+  '3': '3% — the sound of a secret being kept',
+  '15': '15% — ant footsteps on a cotton ball',
+  '30': '30% — aggressively mediocre',
+  '50': '50% — outdoor voice (indoor setting)',
+  '75': '75% — the solo nobody asked for',
+  '95': '95% — volcanic activity detected',
+  '∞': '∞% — you are already deaf. congratulations.',
+};
+emojiRow.querySelectorAll('.emoji-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    emojiRow.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    val4.textContent = emojiDescriptions[btn.dataset.vol] || '???';
+    updateGlobal();
+  });
+});
+
+// 5. Wheel
+const wheel = document.getElementById('wheel');
+const val5 = document.getElementById('val5');
+let wheelAngle = 0;
+let spinning = false;
+wheel.addEventListener('click', () => {
+  if (spinning) return;
+  spinning = true;
+  const spinAmount = 720 + Math.random() * 1440;
+  wheelAngle += spinAmount;
+  wheel.style.transition = 'transform 2s cubic-bezier(0.2, 0.8, 0.3, 1)';
+  wheel.style.transform = `rotate(${wheelAngle}deg)`;
+  val5.textContent = 'Spinning...';
+  setTimeout(() => {
+    const finalAngle = wheelAngle % 360;
+    const vol = Math.round((finalAngle / 360) * 100);
+    val5.textContent = `The wheel has spoken: ${vol}%`;
+    spinning = false;
+    updateGlobal();
+  }, 2100);
+});
+
+// 6. Scream button (only goes up)
+let screamVol = 0;
+const screamBtn = document.getElementById('screamBtn');
+const val6 = document.getElementById('val6');
+const screamMessages = [
+  "oh no", "OH NO", "the neighbors called", "dogs are howling",
+  "your speakers are smoking", "glass is shattering", "reality is tearing",
+  "you've opened a portal", "the volume is sentient now", "it's too late",
+  "VOLUME HAS ACHIEVED CONSCIOUSNESS", "volume is running for president",
+];
+screamBtn.addEventListener('click', () => {
+  const add = Math.floor(Math.random() * 30) + 5;
+  screamVol += add;
+  const msgIdx = Math.min(Math.floor(screamVol / 30), screamMessages.length - 1);
+  val6.textContent = `Volume: ${screamVol}% — ${screamMessages[msgIdx]}`;
+  screamBtn.style.fontSize = Math.min(1.3 + screamVol * 0.01, 3) + 'rem';
+  screamBtn.textContent = screamVol > 200 ? "IT'S TOO LATE" : screamVol > 100 ? "PLEASE STOP" : "INCREASE VOLUME (no undo)";
+  document.body.style.background = screamVol > 150
+    ? `hsl(${Math.random()*360}, 80%, ${Math.max(10, 30 - screamVol/20)}%)`
+    : '#1a1a2e';
+  updateGlobal();
+});
+
+// 7. Negotiator
+const negOffer = document.getElementById('negOffer');
+const negText = document.getElementById('negText');
+const val7 = document.getElementById('val7');
+let currentOffer = null;
+let negotiations = 0;
+
+function makeOffer() {
+  currentOffer = Math.floor(Math.random() * 101);
+  negOffer.textContent = `${currentOffer}%`;
+  negotiations++;
+  const phrases = [
+    `How about ${currentOffer}%?`,
+    `I'm feeling ${currentOffer}%. Take it or leave it.`,
+    `My final offer: ${currentOffer}%. (It's not final.)`,
+    `${currentOffer}%? I think that's fair. (It's not.)`,
+    `Look, ${currentOffer}% is all I can do. My manager said so.`,
+    `After careful deliberation: ${currentOffer}%.`,
+  ];
+  negText.textContent = phrases[Math.floor(Math.random() * phrases.length)];
+}
+makeOffer();
+
+document.getElementById('negYes').addEventListener('click', () => {
+  val7.textContent = `Deal! Volume: ${currentOffer}% (after ${negotiations} round${negotiations>1?'s':''} of negotiation)`;
+  negText.textContent = "Pleasure doing business. 🤝";
+  negOffer.textContent = "🤝";
+  updateGlobal();
+});
+document.getElementById('negNo').addEventListener('click', () => {
+  const rejects = [
+    "Fine. How about this instead?",
+    "Wow, rude. Okay, new offer:",
+    "You drive a hard bargain.",
+    "I'm not mad, just disappointed. New offer:",
+    "My feelings are hurt but here's another:",
+    negotiations > 5 ? "We've been at this for a while..." : "Counter-offer incoming:",
+  ];
+  negText.textContent = rejects[Math.floor(Math.random() * rejects.length)];
+  setTimeout(makeOffer, 500);
+  updateGlobal();
+});
+
+// 8. Password
+const passInput = document.getElementById('passInput');
+const val8 = document.getElementById('val8');
+const passwords = {
+  'password': [30, "Really? 'password'? You get 30%. You deserve less."],
+  'volume': [55, "Okay you tried. 55%."],
+  'please': [80, "Manners! 80% for you. 🎩"],
+  'letmein': [40, "No. But here's 40% for effort."],
+  '1234': [20, "That's a luggage combination, not a password. 20%."],
+  'hunter2': [90, "A person of culture! 90%."],
+  'swordfish': [77, "Classic. 77% for the Marx Brothers reference."],
+  'opensesame': [100, "🎉 FULL VOLUME UNLOCKED! You absolute legend."],
+};
+passInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const pw = passInput.value.toLowerCase().trim();
+  if (passwords[pw]) {
+    const [vol, msg] = passwords[pw];
+    val8.textContent = `${vol === 100 ? '🔓' : '🔑'} ${msg}`;
+  } else {
+    const fakeVol = Math.floor(Math.random() * 15) + 5;
+    val8.textContent = `🔒 Wrong password. Volume grudgingly set to ${fakeVol}%.`;
+  }
+  passInput.value = '';
+  updateGlobal();
+});
+
+// 9. Fighting sliders
+const fight1 = document.getElementById('fight1');
+const fight2 = document.getElementById('fight2');
+const val9 = document.getElementById('val9');
+let fightTimeout;
+
+fight1.addEventListener('input', () => {
+  clearTimeout(fightTimeout);
+  const v = Number(fight1.value);
+  fightTimeout = setTimeout(() => {
+    const retaliation = Math.max(0, Math.min(100, 100 - v + Math.floor(Math.random()*20 - 10)));
+    fight2.value = retaliation;
+    const avg = Math.round((v + retaliation) / 2);
+    val9.textContent = `Green: ${v}% vs Red: ${retaliation}% → Volume: ${avg}% (compromise)`;
+    updateGlobal();
+  }, 300);
+});
+
+fight2.addEventListener('input', () => {
+  clearTimeout(fightTimeout);
+  const v = Number(fight2.value);
+  fightTimeout = setTimeout(() => {
+    const retaliation = Math.max(0, Math.min(100, 100 - v + Math.floor(Math.random()*20 - 10)));
+    fight1.value = retaliation;
+    const avg = Math.round((v + retaliation) / 2);
+    val9.textContent = `Green: ${retaliation}% vs Red: ${v}% → Volume: ${avg}% (compromise)`;
+    updateGlobal();
+  }, 300);
+});
+
+</script>
+</body>
+</html>
